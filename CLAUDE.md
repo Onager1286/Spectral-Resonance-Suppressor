@@ -14,12 +14,17 @@ Audio DSP tool that loads WAV files, analyzes their frequency content via FFT, a
 - `fft_analysis.py` — FFT analysis of a single frame, outputs `spectrum.png`
 - `spectral_modification.py` — Applies dB reduction above a cutoff frequency, outputs `before.wav`, `after.wav`, and `comparison.png`
 - `overlap_add.py` — Full-file overlap-add processing with 75% overlap Hann windows, outputs `output_full.wav`
+- `dynamic_resonance.py` — Dynamic per-bin resonance suppression using frequency and time smoothing, outputs `output_dynamic.wav` and `gain_plot.png`
 
 ## Key Constants
 - `FRAME_SIZE = 4096` — FFT window size (used in analysis and modification)
 - `CUTOFF_FREQ = 5000` Hz — frequency above which suppression is applied
 - `REDUCTION_DB = -20` dB — gain reduction above cutoff
 - `HOP_SIZE = 1024` — overlap-add hop (75% overlap with `FRAME_SIZE = 4096`)
+- `THRESHOLD_DB = 6.0` — dB above local average before suppression kicks in (dynamic mode)
+- `MAX_REDUCTION_DB = -18.0` — maximum per-bin gain reduction (dynamic mode)
+- `FREQ_SMOOTHING_BINS = 20` — half-width of frequency smoothing kernel (dynamic mode)
+- `TIME_SMOOTHING = 0.3` — exponential smoothing factor for running time average (dynamic mode)
 
 ## Running Scripts
 All scripts take an input WAV file as the first CLI argument:
@@ -28,6 +33,7 @@ python load_save_audio.py input.wav
 python fft_analysis.py input.wav
 python spectral_modification.py input.wav
 python overlap_add.py input.wav
+python dynamic_resonance.py input.wav
 ```
 Activate the venv first: `source venv/bin/activate`
 
