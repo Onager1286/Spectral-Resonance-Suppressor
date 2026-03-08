@@ -31,6 +31,13 @@ def main():
     cutoff_bin = np.searchsorted(freqs, CUTOFF_FREQ)
     gain = 10 ** (REDUCTION_DB / 20)
 
+    # Pre-compute window normalization (sum of overlapping windows)
+    window_sum = np.zeros(num_samples)
+    for pos in range(0, num_samples, HOP_SIZE):
+        add_end = min(pos + FRAME_SIZE, num_samples)
+        window_sum[pos:add_end] += window[:add_end - pos]
+    window_sum = np.maximum(window_sum, 1e-10)  # avoid division by zero
+
     # Process each channel
     output = np.zeros_like(data)
 
@@ -62,7 +69,8 @@ def main():
             add_end = min(pos + FRAME_SIZE, num_samples)
             out_channel[pos:add_end] += modified_frame[:add_end - pos]
 
-        output[:, ch] = out_channel
+        # Normalize by window sum
+        output[:, ch] = out_channel / window_sum
 
     # Reshape back to 1D for mono
     if num_channels == 1:
