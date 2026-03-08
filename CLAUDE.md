@@ -13,11 +13,13 @@ Audio DSP tool that loads WAV files, analyzes their frequency content via FFT, a
 - `load_save_audio.py` — Audio I/O pipeline: reads WAV, prints metadata, writes copy
 - `fft_analysis.py` — FFT analysis of a single frame, outputs `spectrum.png`
 - `spectral_modification.py` — Applies dB reduction above a cutoff frequency, outputs `before.wav`, `after.wav`, and `comparison.png`
+- `overlap_add.py` — Full-file overlap-add processing with 75% overlap Hann windows, outputs `output_full.wav`
 
 ## Key Constants
 - `FRAME_SIZE = 4096` — FFT window size (used in analysis and modification)
 - `CUTOFF_FREQ = 5000` Hz — frequency above which suppression is applied
 - `REDUCTION_DB = -20` dB — gain reduction above cutoff
+- `HOP_SIZE = 1024` — overlap-add hop (75% overlap with `FRAME_SIZE = 4096`)
 
 ## Running Scripts
 All scripts take an input WAV file as the first CLI argument:
@@ -25,6 +27,7 @@ All scripts take an input WAV file as the first CLI argument:
 python load_save_audio.py input.wav
 python fft_analysis.py input.wav
 python spectral_modification.py input.wav
+python overlap_add.py input.wav
 ```
 Activate the venv first: `source venv/bin/activate`
 
