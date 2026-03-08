@@ -1,0 +1,39 @@
+# Spectral Resonance Suppressor
+
+## Project Overview
+Audio DSP tool that loads WAV files, analyzes their frequency content via FFT, and applies spectral modifications (high-frequency suppression above a configurable cutoff).
+
+## Tech Stack
+- Python 3 with virtual environment (`venv/`)
+- **numpy** — FFT and array operations
+- **soundfile** — WAV I/O
+- **matplotlib** — spectrum visualization
+
+## Project Structure
+- `load_save_audio.py` — Audio I/O pipeline: reads WAV, prints metadata, writes copy
+- `fft_analysis.py` — FFT analysis of a single frame, outputs `spectrum.png`
+- `spectral_modification.py` — Applies dB reduction above a cutoff frequency, outputs `before.wav`, `after.wav`, and `comparison.png`
+
+## Key Constants
+- `FRAME_SIZE = 4096` — FFT window size (used in analysis and modification)
+- `CUTOFF_FREQ = 5000` Hz — frequency above which suppression is applied
+- `REDUCTION_DB = -20` dB — gain reduction above cutoff
+
+## Running Scripts
+All scripts take an input WAV file as the first CLI argument:
+```
+python load_save_audio.py input.wav
+python fft_analysis.py input.wav
+python spectral_modification.py input.wav
+```
+Activate the venv first: `source venv/bin/activate`
+
+## Conventions
+- Scripts use `sys.argv` for CLI args with usage messages on missing input
+- Mono processing: multi-channel audio is reduced to first channel for analysis
+- Hanning window applied before FFT
+- Generated artifacts (`.wav`, `.png`) are gitignored
+
+## Branch Strategy
+- `main` — stable, merged code
+- Feature branches follow `ticket-N-description` naming
