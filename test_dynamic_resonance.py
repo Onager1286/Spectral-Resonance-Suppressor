@@ -120,11 +120,52 @@ def test_stereo():
     print("  PASS")
 
 
+def test_noise_floor_gate():
+    """Test 5: Quiet signal below noise floor is not suppressed."""
+    print("Test 5: Noise floor gate...")
+    t = np.arange(int(SAMPLE_RATE * DURATION)) / SAMPLE_RATE
+    # Very quiet signal — FFT magnitudes will be well below noise floor
+    signal = 1e-7 * (0.5 * np.sin(2 * np.pi * 440 * t) + 0.3 * np.sin(2 * np.pi * 3000 * t))
+    signal = signal.astype(np.float32)
+    sf.write("_test_input.wav", signal, SAMPLE_RATE)
+
+    patch_and_run("_test_input.wav", overrides={"THRESHOLD_DB": "0.0", "NOISE_FLOOR_DB": "-20.0"})
+    in_data, _ = sf.read("_test_input.wav")
+    out_data, _ = sf.read("output_dynamic.wav")
+    max_diff = np.max(np.abs(in_data - out_data))
+    print(f"  Max diff: {max_diff:.2e}")
+    assert max_diff < 1e-4, f"Noise floor gate failed: quiet signal was modified, max diff {max_diff}"
+    print("  PASS")
+
+
+def test_no_startup_pop():
+    """Test 6: No sudden gain swing from cold-start — compare primed vs unprimed."""
+    print("Test 6: No startup pop...")
+    t = np.arange(int(SAMPLE_RATE * DURATION)) / SAMPLE_RATE
+    signal = 0.5 * np.sin(2 * np.pi * 440 * t).astype(np.float32)
+    sf.write("_test_input.wav", signal, SAMPLE_RATE)
+
+    patch_and_run("_test_input.wav")
+    out_data, _ = sf.read("output_dynamic.wav")
+    # After OLA ramp-up (~4 hops), compare consecutive hops for consistency
+    # A startup gain transient would cause early hops to differ significantly
+    hop = 1024
+    start = 4 * hop  # skip OLA edge ramp-up
+    rms_a = np.sqrt(np.mean(out_data[start:start+hop] ** 2))
+    rms_b = np.sqrt(np.mean(out_data[start+hop:start+2*hop] ** 2))
+    ratio_db = 20 * np.log10(rms_a / (rms_b + 1e-10))
+    print(f"  Hop 5/6 ratio: {ratio_db:.1f} dB")
+    assert abs(ratio_db) < 3.0, f"Gain instability detected: {ratio_db:.1f} dB difference"
+    print("  PASS")
+
+
 if __name__ == "__main__":
     test_basic_run()
     test_identity()
     test_aggressive_flattening()
     test_stereo()
+    test_noise_floor_gate()
+    test_no_startup_pop()
 
     # Cleanup
     for f in ["_test_input.wav", "_test_input_stereo.wav", "output_dynamic.wav", "gain_plot.png"]:

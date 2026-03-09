@@ -8,7 +8,9 @@ HOP_SIZE = 1024
 THRESHOLD_DB = 6.0
 MAX_REDUCTION_DB = -18.0
 FREQ_SMOOTHING_BINS = 20
-TIME_SMOOTHING = 0.3
+ATTACK_SMOOTHING = 0.15
+RELEASE_SMOOTHING = 0.6
+NOISE_FLOOR_DB = -30.0
 
 
 def main():
@@ -52,8 +54,26 @@ def main():
 
     for ch in range(num_channels):
         samples = data[:, ch]
-        running_avg = np.zeros(num_bins)
         out_channel = np.zeros(num_samples)
+
+        # Prime running_avg with first frame to avoid cold-start pop
+        first_end = min(FRAME_SIZE, num_samples)
+        first_frame = np.zeros(FRAME_SIZE)
+        first_frame[:first_end] = samples[:first_end]
+        first_windowed = first_frame * window
+        first_spectrum = np.fft.rfft(first_windowed)
+        first_mag_db = 20 * np.log10(np.abs(first_spectrum) + 1e-10)
+        first_local_avg = np.convolve(first_mag_db, kernel, mode='same')
+        running_avg = first_mag_db - first_local_avg
+
+        # Prime smoothed_gain so first frame doesn't start with zero reduction
+        init_gain_db = np.where(
+            running_avg <= THRESHOLD_DB,
+            0.0,
+            np.maximum(-(running_avg - THRESHOLD_DB), MAX_REDUCTION_DB)
+        )
+        init_gain_db = np.where(first_mag_db < NOISE_FLOOR_DB, 0.0, init_gain_db)
+        smoothed_gain = init_gain_db
 
         for pos in range(0, num_samples, HOP_SIZE):
             # Extract frame, zero-pad if needed
@@ -77,15 +97,25 @@ def main():
             # How much each bin sticks out above local average
             diff = mag_db - local_avg
 
-            # Update running time average
-            running_avg = TIME_SMOOTHING * running_avg + (1 - TIME_SMOOTHING) * diff
+            # Update running average with attack/release
+            alpha = np.where(diff > running_avg, 1 - ATTACK_SMOOTHING, 1 - RELEASE_SMOOTHING)
+            running_avg = (1 - alpha) * running_avg + alpha * diff
 
             # Per-bin gain: suppress bins that exceed threshold
-            gain_db = np.where(
+            raw_gain_db = np.where(
                 running_avg <= THRESHOLD_DB,
                 0.0,
                 np.maximum(-(running_avg - THRESHOLD_DB), MAX_REDUCTION_DB)
             )
+
+            # Noise floor gate: skip reduction for quiet bins
+            raw_gain_db = np.where(mag_db < NOISE_FLOOR_DB, 0.0, raw_gain_db)
+
+            # Smooth gain envelope with attack/release
+            gain_alpha = np.where(raw_gain_db < smoothed_gain, 1 - ATTACK_SMOOTHING, 1 - RELEASE_SMOOTHING)
+            smoothed_gain = (1 - gain_alpha) * smoothed_gain + gain_alpha * raw_gain_db
+
+            gain_db = smoothed_gain
 
             if ch == 0:
                 gain_history.append(gain_db.copy())
@@ -136,7 +166,8 @@ def main():
     print(f"Duration: {duration:.2f}s | Sample rate: {sample_rate} Hz | Channels: {num_channels}")
     print(f"Frame size: {FRAME_SIZE} | Hop size: {HOP_SIZE}")
     print(f"Threshold: {THRESHOLD_DB} dB | Max reduction: {MAX_REDUCTION_DB} dB")
-    print(f"Freq smoothing: {FREQ_SMOOTHING_BINS} bins | Time smoothing: {TIME_SMOOTHING}")
+    print(f"Freq smoothing: {FREQ_SMOOTHING_BINS} bins | Attack: {ATTACK_SMOOTHING} | Release: {RELEASE_SMOOTHING}")
+    print(f"Noise floor: {NOISE_FLOOR_DB} dB")
     print("Saved output_dynamic.wav and gain_plot.png")
 
 

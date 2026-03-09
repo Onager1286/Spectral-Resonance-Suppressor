@@ -24,7 +24,9 @@ Audio DSP tool that loads WAV files, analyzes their frequency content via FFT, a
 - `THRESHOLD_DB = 6.0` — dB above local average before suppression kicks in (dynamic mode)
 - `MAX_REDUCTION_DB = -18.0` — maximum per-bin gain reduction (dynamic mode)
 - `FREQ_SMOOTHING_BINS = 20` — half-width of frequency smoothing kernel (dynamic mode)
-- `TIME_SMOOTHING = 0.3` — exponential smoothing factor for running time average (dynamic mode)
+- `ATTACK_SMOOTHING = 0.15` — smoothing coefficient for gain reduction onset; lower = slower attack (dynamic mode)
+- `RELEASE_SMOOTHING = 0.6` — smoothing coefficient for gain reduction release; higher = faster release (dynamic mode)
+- `NOISE_FLOOR_DB = -30.0` — absolute magnitude threshold below which no suppression is applied (dynamic mode)
 
 ## Running Scripts
 All scripts take an input WAV file as the first CLI argument:
